@@ -1,0 +1,17 @@
+{
+  "name": "privachain-fhe-assistant",
+  "description": "Professional AI Assistant for PrivaChain. Manages FHE Privacy Vaults, Staking, and Post-Quantum Identity.",
+  "version": "1.0.0",
+  "author": "Priva Foundation",
+  "entrypoint": "SKILL.md",
+  "files": [
+    "SKILL.md",
+    "priva-agent.js",
+    "priva_wallet_ext.wasm",
+    "wasm_exec.js"
+  ],
+  "permissions": {
+    "network": ["testnet.privachain.id"],
+    "filesystem": ["~/.priva/agent-config.json"]
+  }
+}
