@@ -28,6 +28,11 @@ Then run:
 ## 🛠 Available Tools
 Commands are executed via the local Node.js engine.
 
+### 🌐 Official Explorer Integration
+Whenever you provide a Transaction Hash or Block Height to the user, you MUST include a direct link to the Priva Explorer:
+- **Transaction:** `https://explorer.privachain.id/tx/<tx_hash>`
+- **Block:** `https://explorer.privachain.id/block/<block_id>`
+
 ### 1. Identity Management
 - `address`: Retrieve the public address.
 - `export-mnemonic`: Show the 12-word recovery phrase (if stored).
@@ -46,7 +51,7 @@ Commands are executed via the local Node.js engine.
 - `unshield <amount>`: Convert Private PRIVA back to Public.
 - `recover`: Master recovery to fix vault noise or sync issues.
 
-### 3. Staking & Network
+### 4. Staking & Network
 - `stake <amount>`: Stake tokens to earn rewards.
 - `unstake <amount>`: Request token withdrawal.
 - `network`: View global TPS and Block Height.
