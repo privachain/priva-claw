@@ -65,6 +65,15 @@ function getCredentials() {
     process.exit(1);
 }
 
+function normalizeAddress(address) {
+    if (!address) return "";
+    let addr = address.trim().toLowerCase();
+    if (!addr.startsWith("priva")) {
+        addr = "priva" + addr;
+    }
+    return addr;
+}
+
 const Actions = {
     async setup(pk, pass, mnemonic) {
         if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
@@ -84,13 +93,13 @@ const Actions = {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
         const addrRes = global.PrivaGetAddress();
-        console.log(JSON.stringify({ status: 'success', address: addrRes.data }));
+        console.log(JSON.stringify({ status: 'success', address: normalizeAddress(addrRes.data) }));
     },
 
     async checkBalance() {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const pubKey = global.PrivaGetPublicKey().data;
 
         const balRes = await request(`${RPC_BASE}/wallet/${addr}/balance`);
@@ -116,7 +125,7 @@ const Actions = {
     async shield(amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
         const enc = global.PrivaEncryptFHE(amount).data;
         const proof = global.PrivaGenerateProof(amount).data;
@@ -129,11 +138,12 @@ const Actions = {
     async privateTransfer(to, amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
+        const targetTo = normalizeAddress(to);
         const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
         const enc = global.PrivaEncryptFHE(amount).data;
         const proof = global.PrivaGenerateProof(amount).data;
-        const tx = { type: "SHIELD", from: addr, to, amount, enc_amount: enc.user_data, master_enc: enc.master_data, proof, base_fee: 0.01, nonce, password: pass };
+        const tx = { type: "SHIELD", from: addr, to: targetTo, amount, enc_amount: enc.user_data, master_enc: enc.master_data, proof, base_fee: 0.01, nonce, password: pass };
         const signed = JSON.parse(global.PrivaBuildAndSignTx(JSON.stringify(tx)).data);
         const res = await request(`${RPC_BASE}/transaction`, 'POST', signed);
         console.log(JSON.stringify({ status: res.hash ? 'success' : 'error', data: res }));
@@ -142,7 +152,7 @@ const Actions = {
     async unshield(amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
         const enc = global.PrivaEncryptFHE(amount).data;
         const proof = global.PrivaGenerateProof(amount).data;
@@ -155,7 +165,7 @@ const Actions = {
     async stake(amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
         const tx = { type: "STAKE", from: addr, to: addr, amount, base_fee: 0.01, nonce, timestamp: Math.floor(Date.now()/1000) };
         const signed = JSON.parse(global.PrivaBuildAndSignTx(JSON.stringify(tx)).data);
@@ -166,7 +176,7 @@ const Actions = {
     async unstake(amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
         const tx = { type: "UNSTAKE", from: addr, to: addr, amount, base_fee: 0.01, nonce, timestamp: Math.floor(Date.now()/1000) };
         const signed = JSON.parse(global.PrivaBuildAndSignTx(JSON.stringify(tx)).data);
@@ -177,7 +187,7 @@ const Actions = {
     async recover() {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const pubKey = global.PrivaGetPublicKey().data;
 
         const msg = addr + "RECOVERY" + pass;
@@ -197,7 +207,7 @@ const Actions = {
     async getHistory() {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
-        const addr = global.PrivaGetAddress().data;
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
         const res = await request(`${RPC_BASE}/wallet/${addr}/transactions`);
         console.log(JSON.stringify({ status: 'success', transactions: res }, null, 2));
     },
@@ -218,7 +228,8 @@ const Actions = {
     },
 
     async searchAddress(targetAddr) {
-        const res = await request(`${RPC_BASE}/wallet/${targetAddr}/balance`);
+        const addr = normalizeAddress(targetAddr);
+        const res = await request(`${RPC_BASE}/wallet/${addr}/balance`);
         console.log(JSON.stringify({ status: 'success', details: res }, null, 2));
     },
 

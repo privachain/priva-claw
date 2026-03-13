@@ -1,6 +1,6 @@
 ---
 name: privachain-fhe-assistant
-description: "Professional AI Assistant for PrivaChain. Manages FHE Privacy Vaults, Staking, and Post-Quantum Identitiy."
+description: "Professional AI Assistant for PrivaChain. Manages FHE Privacy Vaults, Staking, and Post-Quantum Identity."
 version: 1.0.0
 author: "Priva Foundation"
 requires:
@@ -19,6 +19,8 @@ This skill enables the AI Agent to securely interact with the PrivaChain blockch
 
 ## 🔑 Identity Setup
 The agent requires a Private Key and a Privacy Password.
+**IMPORTANT:** All Priva addresses MUST start with the `priva` prefix (e.g., `priva0ddda9b...`).
+
 If `~/.priva/agent-config.json` is missing, the agent MUST ask:
 > "I need to initialize your Priva Identity. Please provide your **Private Key (Hex)**, your **12-word Recovery Phrase (optional)**, and a **Privacy Password**."
 
@@ -26,7 +28,7 @@ Then run:
 `node openclaw/skills/privachain-fhe-assistant/priva-agent.js setup <pk> <pass> [mnemonic]`
 
 ## 🛠 Available Tools
-Commands are executed via the local Node.js engine.
+Commands are executed via the local Node.js engine. All addresses are automatically normalized to include the `priva` prefix.
 
 ### 🌐 Official Explorer Integration
 Whenever you provide a Transaction Hash or Block Height to the user, you MUST include a direct link to the Priva Explorer:
