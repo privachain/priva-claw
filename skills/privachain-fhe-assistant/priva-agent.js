@@ -45,48 +45,75 @@ function request(url, method = 'GET', body = null) {
     });
 }
 
+function loadConfig() {
+    if (!fs.existsSync(CONFIG_FILE)) return { accounts: {}, activeAccount: null };
+    try {
+        return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    } catch (e) {
+        return { accounts: {}, activeAccount: null };
+    }
+}
+
 function getCredentials() {
     // 1. Priority: Environment Variables
     if (process.env.PRIVA_PRIVATE_KEY && process.env.PRIVA_PASSWORD) {
         return { pk: process.env.PRIVA_PRIVATE_KEY, pass: process.env.PRIVA_PASSWORD };
     }
 
-    // 2. Fallback: Config File
-    if (fs.existsSync(CONFIG_FILE)) {
-        try {
-            const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-            if (config.privateKey && config.password) {
-                return { pk: config.privateKey, pass: config.password };
-            }
-        } catch (e) {}
+    // 2. Fallback: Config File (Multi-Wallet)
+    const config = loadConfig();
+    if (config.activeAccount && config.accounts[config.activeAccount]) {
+        const acc = config.accounts[config.activeAccount];
+        return { pk: acc.privateKey, pass: acc.password };
     }
 
-    console.error(JSON.stringify({ status: 'error', message: 'CREDENTIALS_MISSING', hint: 'Run setup command first' }));
+    console.error(JSON.stringify({ status: 'error', message: 'CREDENTIALS_MISSING', hint: 'Use setup <name> <pk> <pass> to add a wallet.' }));
     process.exit(1);
 }
 
 function normalizeAddress(address) {
     if (!address) return "";
     let addr = address.trim().toLowerCase();
-    if (!addr.startsWith("priva")) {
-        addr = "priva" + addr;
-    }
+    if (!addr.startsWith("priva")) addr = "priva" + addr;
     return addr;
 }
 
 const Actions = {
-    async setup(pk, pass, mnemonic) {
+    async setup(name, pk, pass, mnemonic) {
         if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
+        const config = loadConfig();
         
-        const config = {
+        config.accounts[name] = {
             privateKey: pk,
             password: pass,
             mnemonic: mnemonic || null,
             updatedAt: new Date().toISOString()
         };
         
+        if (!config.activeAccount) config.activeAccount = name;
+        
         fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { mode: 0o600 });
-        console.log(JSON.stringify({ status: 'success', message: 'Configuration saved securely to ' + CONFIG_FILE }));
+        console.log(JSON.stringify({ status: 'success', message: `Wallet '${name}' saved. Current active: ${config.activeAccount}` }));
+    },
+
+    async switchAccount(name) {
+        const config = loadConfig();
+        if (!config.accounts[name]) {
+            console.log(JSON.stringify({ status: 'error', message: `Account '${name}' not found.` }));
+            return;
+        }
+        config.activeAccount = name;
+        fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { mode: 0o600 });
+        console.log(JSON.stringify({ status: 'success', message: `Switched to account: ${name}` }));
+    },
+
+    async listAccounts() {
+        const config = loadConfig();
+        const list = Object.keys(config.accounts).map(name => ({
+            name,
+            active: name === config.activeAccount
+        }));
+        console.log(JSON.stringify({ status: 'success', accounts: list, active: config.activeAccount }));
     },
 
     async getAddress() {
@@ -117,8 +144,7 @@ const Actions = {
             status: 'success', address: addr,
             public_balance: balRes.balance,
             staked_balance: balRes.staked_balance || 0,
-            private_balance: privateBal,
-            nonce: balRes.nonce
+            private_balance: privateBal
         }, null, 2));
     },
 
@@ -201,19 +227,10 @@ const Actions = {
         global.PrivaUnlockWallet(pk, pass);
         const addr = normalizeAddress(global.PrivaGetAddress().data);
         const pubKey = global.PrivaGetPublicKey().data;
-
         const msg = addr + "RECOVERY" + pass;
         const sig = global.PrivaSignData(Buffer.from(msg).toString('hex')).data;
-
-        const res = await request(`${RPC_BASE}/wallet/recovery`, 'POST', {
-            address: addr, new_password: pass, public_key: pubKey, signature: sig
-        });
-
-        console.log(JSON.stringify({ 
-            status: (res.status === 'recovered' || res.status === 'already_valid') ? 'success' : 'error', 
-            message: res.status,
-            recovered_balance: (res.recovered_balance || 0) / 100
-        }, null, 2));
+        const res = await request(`${RPC_BASE}/wallet/recovery`, 'POST', { address: addr, new_password: pass, public_key: pubKey, signature: sig });
+        console.log(JSON.stringify({ status: (res.status === 'recovered' || res.status === 'already_valid') ? 'success' : 'error', message: res.status, recovered_balance: (res.recovered_balance || 0) / 100 }, null, 2));
     },
 
     async getHistory() {
@@ -247,15 +264,13 @@ const Actions = {
 
     async exportMnemonic() {
         const { pk, pass } = getCredentials();
-        // Check if mnemonic is in the config file
-        if (fs.existsSync(CONFIG_FILE)) {
-            const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-            if (config.mnemonic) {
-                console.log(JSON.stringify({ status: 'success', mnemonic: config.mnemonic }));
-                return;
-            }
+        const config = loadConfig();
+        const active = config.accounts[config.activeAccount];
+        if (active && active.mnemonic) {
+            console.log(JSON.stringify({ status: 'success', mnemonic: active.mnemonic }));
+        } else {
+            console.log(JSON.stringify({ status: 'error', message: 'MNEMONIC_NOT_FOUND' }));
         }
-        console.log(JSON.stringify({ status: 'error', message: 'MNEMONIC_NOT_FOUND', hint: 'Mnemonic is only available if setup was done with one.' }));
     }
 };
 
@@ -265,7 +280,9 @@ async function main() {
     await initWasm();
     try {
         switch(cmd) {
-            case 'setup': await Actions.setup(process.argv[3], process.argv[4], process.argv[5]); break;
+            case 'setup': await Actions.setup(process.argv[3], process.argv[4], process.argv[5], process.argv[6]); break;
+            case 'switch': await Actions.switchAccount(process.argv[3]); break;
+            case 'list-accounts': await Actions.listAccounts(); break;
             case 'address': await Actions.getAddress(); break;
             case 'balance': await Actions.checkBalance(); break;
             case 'shield': await Actions.shield(parseFloat(process.argv[3])); break;
