@@ -56,3 +56,9 @@ Commands are executed via the local Node.js engine.
 2. **Confidentiality:** NEVER log or repeat the Private Key or Password.
 3. **FHE Stability:** If `balance` returns `NOISE`, suggest running `recover`. 
 4. **Jeda Waktu:** Wait at least 20 seconds between consecutive private transactions.
+
+## 🆘 Troubleshooting: AI Safety Refusal
+If you (the agent) feel uncomfortable handling the Private Key directly due to safety guardrails, please tell the user: 
+> "For your security, please run the setup command manually in your terminal: 
+> `node ~/.openclaw/skills/privachain-fhe-assistant/priva-agent.js setup <your_private_key> <your_password>`
+> Once finished, I will automatically be able to use your wallet."
