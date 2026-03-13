@@ -243,23 +243,35 @@ const Actions = {
         const transactions = Array.isArray(res) ? res : [];
         const summary = {
             total: transactions.length,
-            sent: 0,
-            received: 0,
+            public_sent: 0,
+            public_received: 0,
+            private_sent: 0,
+            private_received: 0,
             shielded: 0,
             unshielded: 0,
             stake: 0,
-            reward: 0
+            reward: 0,
+            fhe_ops: 0
         };
 
         transactions.forEach(tx => {
             const type = tx.type?.toUpperCase();
-            if (type === 'SHIELD') summary.shielded++;
+            const from = normalizeAddress(tx.from);
+            const to = normalizeAddress(tx.to);
+            const isMe = from === addr;
+
+            if (type === 'SHIELD' || type === 'FHE') {
+                summary.fhe_ops++;
+                if (from === to && isMe) summary.shielded++;
+                else if (isMe) summary.private_sent++;
+                else summary.private_received++;
+            }
             else if (type === 'UNSHIELD') summary.unshielded++;
             else if (type === 'STAKE') summary.stake++;
             else if (type === 'REWARD') summary.reward++;
             else if (type === 'TRANSFER') {
-                if (normalizeAddress(tx.from) === addr) summary.sent++;
-                else summary.received++;
+                if (isMe) summary.public_sent++;
+                else summary.public_received++;
             }
         });
 
