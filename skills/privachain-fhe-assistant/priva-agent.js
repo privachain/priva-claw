@@ -135,6 +135,18 @@ const Actions = {
         console.log(JSON.stringify({ status: res.hash ? 'success' : 'error', data: res }));
     },
 
+    async publicTransfer(to, amount) {
+        const { pk, pass } = getCredentials();
+        global.PrivaUnlockWallet(pk, pass);
+        const addr = normalizeAddress(global.PrivaGetAddress().data);
+        const targetTo = normalizeAddress(to);
+        const { nonce } = await request(`${RPC_BASE}/nonce/${addr}`);
+        const tx = { type: "TRANSFER", from: addr, to: targetTo, amount, base_fee: 0.01, nonce, timestamp: Math.floor(Date.now()/1000) };
+        const signed = JSON.parse(global.PrivaBuildAndSignTx(JSON.stringify(tx)).data);
+        const res = await request(`${RPC_BASE}/transaction`, 'POST', signed);
+        console.log(JSON.stringify({ status: res.hash ? 'success' : 'error', data: res }));
+    },
+
     async privateTransfer(to, amount) {
         const { pk, pass } = getCredentials();
         global.PrivaUnlockWallet(pk, pass);
@@ -257,7 +269,8 @@ async function main() {
             case 'address': await Actions.getAddress(); break;
             case 'balance': await Actions.checkBalance(); break;
             case 'shield': await Actions.shield(parseFloat(process.argv[3])); break;
-            case 'transfer': await Actions.privateTransfer(process.argv[3], parseFloat(process.argv[4])); break;
+            case 'transfer-public': await Actions.publicTransfer(process.argv[3], parseFloat(process.argv[4])); break;
+            case 'transfer-private': await Actions.privateTransfer(process.argv[3], parseFloat(process.argv[4])); break;
             case 'unshield': await Actions.unshield(parseFloat(process.argv[3])); break;
             case 'stake': await Actions.stake(parseFloat(process.argv[3])); break;
             case 'unstake': await Actions.unstake(parseFloat(process.argv[3])); break;

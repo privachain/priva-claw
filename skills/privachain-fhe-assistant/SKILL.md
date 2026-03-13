@@ -49,9 +49,18 @@ Whenever you provide a Transaction Hash or Block Height to the user, you MUST in
 ### 3. FHE Privacy Operations
 - `balance`: Show Public and Private (FHE) balances.
 - `shield <amount>`: Convert Public PRIVA to Private.
-- `transfer <to> <amount>`: Send Private PRIVA to another address.
+- `transfer-public <to> <amount>`: Send a transparent public transfer.
+- `transfer-private <to> <amount>`: Send a hidden private transfer (FHE).
 - `unshield <amount>`: Convert Private PRIVA back to Public.
 - `recover`: Master recovery to fix vault noise or sync issues.
+
+## 🤖 Decision Logic for Transfers
+When the user asks to "transfer" or "send" funds, follow these rules:
+1. **Explicit Public:** If they say "public transfer" or "send transparently", use `transfer-public`.
+2. **Explicit Private:** If they say "encrypt", "shielded", "private", or "fhe", use `transfer-private`.
+3. **Ambiguous:** If they just say "transfer" without specifying, you MUST ask:
+   > "Would you like to send this as a **Public** transfer (transparent) or a **Private** transfer (shielded via FHE)?"
+4. **Default:** Do not assume. Always prioritize user privacy by asking if unsure.
 
 ### 4. Staking & Network
 - `stake <amount>`: Stake tokens to earn rewards.
