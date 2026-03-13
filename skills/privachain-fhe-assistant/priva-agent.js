@@ -238,7 +238,36 @@ const Actions = {
         global.PrivaUnlockWallet(pk, pass);
         const addr = normalizeAddress(global.PrivaGetAddress().data);
         const res = await request(`${RPC_BASE}/wallet/${addr}/transactions`);
-        console.log(JSON.stringify({ status: 'success', transactions: res }, null, 2));
+        
+        // --- IMPROVEMENT: History Parser & Summary ---
+        const transactions = Array.isArray(res) ? res : [];
+        const summary = {
+            total: transactions.length,
+            sent: 0,
+            received: 0,
+            shielded: 0,
+            unshielded: 0,
+            stake: 0,
+            reward: 0
+        };
+
+        transactions.forEach(tx => {
+            const type = tx.type?.toUpperCase();
+            if (type === 'SHIELD') summary.shielded++;
+            else if (type === 'UNSHIELD') summary.unshielded++;
+            else if (type === 'STAKE') summary.stake++;
+            else if (type === 'REWARD') summary.reward++;
+            else if (type === 'TRANSFER') {
+                if (normalizeAddress(tx.from) === addr) summary.sent++;
+                else summary.received++;
+            }
+        });
+
+        console.log(JSON.stringify({ 
+            status: 'success', 
+            summary: summary,
+            last_5_transactions: transactions.slice(0, 5) // Limit raw data to save tokens
+        }, null, 2));
     },
 
     async getTxStatus(hash) {
